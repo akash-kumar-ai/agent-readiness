@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.agent-readiness/
+report*.json
+report*.html
+report*.md
+compare*.html
+compare*.json
+compare*.md

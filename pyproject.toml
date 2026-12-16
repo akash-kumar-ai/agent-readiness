@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-readiness"
+version = "0.1.0"
+description = "Score how easily AI assistants and shopping agents can find, read and buy from a website. Free and open source."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "agent-readiness contributors" }]
+keywords = ["ai", "agents", "seo", "structured-data", "llms.txt", "ecommerce", "audit"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Environment :: Console",
+  "Topic :: Internet :: WWW/HTTP :: Site Management",
+]
+dependencies = [
+  "requests>=2.28",
+  "beautifulsoup4>=4.11",
+]
+
+[project.optional-dependencies]
+web = ["flask>=2.2"]
+fast = ["lxml>=4.9"]
+dev = ["pytest>=7", "flask>=2.2"]
+
+[project.scripts]
+agent-readiness = "agent_readiness.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

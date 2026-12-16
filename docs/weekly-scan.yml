@@ -1,0 +1,73 @@
+# Example GitHub Actions workflow: weekly agent-readiness rescan that opens an issue on regressions.
+#
+# Copy to .github/workflows/weekly-scan.yml in any repository and set SITE_URL below
+# (or as a repository variable named SITE_URL). Scan history is kept between runs with
+# actions/cache so each run is compared with the previous one ("fix rechecks").
+name: Weekly agent-readiness scan
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  SITE_URL: ${{ vars.SITE_URL || 'https://www.example.com' }}
+  AGENT_READINESS_HOME: ${{ github.workspace }}/.agent-readiness
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install agent-readiness
+        run: pip install "git+https://github.com/YOUR-USER/agent-readiness.git"
+
+      - name: Restore scan history
+        uses: actions/cache/restore@v4
+        with:
+          path: .agent-readiness
+          key: agent-readiness-${{ github.run_id }}
+          restore-keys: agent-readiness-
+
+      - name: Rescan
+        id: rescan
+        run: |
+          set +e
+          agent-readiness rescan "$SITE_URL" --fail-on-regression \
+            --json report.json --html report.html --diff-md changes.md
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          # 0 = ok, 3 = regression found; anything else is a real failure
+          if [ "$code" != "0" ] && [ "$code" != "3" ]; then exit "$code"; fi
+
+      - name: Save scan history
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .agent-readiness
+          key: agent-readiness-${{ github.run_id }}
+
+      - name: Upload report
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-readiness-report
+          path: |
+            report.json
+            report.html
+            changes.md
+
+      - name: Open an issue on regression
+        if: steps.rescan.outputs.exit_code == '3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Agent readiness regressed for $SITE_URL ($(date -u +%F))" \
+            --body-file changes.md
