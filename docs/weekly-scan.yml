@@ -27,7 +27,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install agent-readiness
-        run: pip install "git+https://github.com/YOUR-USER/agent-readiness.git"
+        run: pip install "git+https://github.com/akash-kumar-ai/agent-readiness.git"
 
       - name: Restore scan history
         uses: actions/cache/restore@v4

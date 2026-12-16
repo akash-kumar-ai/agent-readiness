@@ -7,7 +7,7 @@
 Free and open source (MIT). Inspired by tools like Musqet Agent Readiness; this project is independent and not affiliated with them.
 
 - 🔍 Reads **public information only**: no logins, never adds to cart, never purchases.
-- 🐢 **Polite**: small page sample (default 10), 10 s timeouts, ~40 requests per scan, identifies itself as `agent-readiness/0.1 (+https://github.com/)`.
+- 🐢 **Polite**: small page sample (default 10), 10 s timeouts, ~40 requests per scan, identifies itself as `agent-readiness/0.1 (+https://github.com/akash-kumar-ai/agent-readiness)`.
 - 🧾 Outputs to the terminal, **JSON**, **HTML** and **Markdown**.
 - 📈 **Rescans** with history, change detection (improved / slipped / regressed) and fix rechecks.
 - 🆚 **Compare** with up to 10 competitors, side by side, privately on your own machine.
@@ -16,7 +16,7 @@ Free and open source (MIT). Inspired by tools like Musqet Agent Readiness; this 
 ## Install
 
 ```bash
-git clone https://github.com/YOUR-USER/agent-readiness.git
+git clone https://github.com/akash-kumar-ai/agent-readiness.git
 cd agent-readiness
 pip install -e .            # core: requests + beautifulsoup4
 pip install -e ".[web]"     # + Flask for the web UI
