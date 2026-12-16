@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="Agent Readiness logo" width="120"></p>
+
 # agent-readiness
 
 **How easily can AI assistants and shopping agents (ChatGPT, Gemini, Claude, Perplexity…) find, read and buy from a website?**
