@@ -31,9 +31,25 @@ class Context:
     sitemap_error: bool = False
     sitemap_hinted_products: set = field(default_factory=set)  # URLs from product-named sitemaps
     platform: str = "unknown"
+    platform_evidence: list[str] = field(default_factory=list)
     is_commerce: bool = False
-    commerce_signals: list[str] = field(default_factory=list)
+    commerce_status: str = "no"                                 # yes | uncertain | no
+    commerce_signals: list[str] = field(default_factory=list)   # strong evidence of a real shop
+    commerce_hints: list[str] = field(default_factory=list)     # weak hints that alone do not count
     ua_tests: dict[str, Response] = field(default_factory=dict)
+
+    @property
+    def commerce_na_reason(self) -> str:
+        if self.commerce_status == "uncertain":
+            return ("Shop evidence is inconclusive (only " + ", ".join(self.commerce_hints) + "); no Product/Offer "
+                    "schema, shop platform, add-to-cart control or catalogue feed was found, so shop checks were "
+                    "skipped. Use --commerce yes to force them.")
+        soft = sorted({t for p in self.all_pages for t in p.all_types()} &
+                      {"SoftwareApplication", "WebApplication", "MobileApplication", "Service"})
+        if soft:
+            return (f"Not a shop: the site describes itself with {', '.join(soft)} schema rather than retail "
+                    "products, so Product schema and checkout are not expected.")
+        return "No shop evidence (Product/Offer schema, shop platform, add-to-cart control or catalogue feed) found."
 
     def probe(self, path: str) -> Response:
         return self.probes.get(path) or Response(url=self.base + path, error="not probed")
@@ -97,25 +113,82 @@ def robots_sitemaps(robots_text: str) -> list[str]:
     return [m.strip() for m in re.findall(r"(?im)^\s*sitemap\s*:\s*(\S+)", robots_text)]
 
 
+# Platform detection relies on hard technical fingerprints only: asset URLs inside src/href attributes,
+# platform JavaScript globals, body classes, response headers and working platform APIs. Words in the
+# page copy ("we integrate with WooCommerce", "Shopify partner") never count.
+_ATTR = r"""(?:src|href|srcset|data-src|data-srcset|content|action)\s*=\s*["'][^"']*?"""
+SHOP_PLATFORMS = ("Shopify", "WooCommerce", "BigCommerce", "Magento / Adobe Commerce", "PrestaShop",
+                  "Salesforce Commerce Cloud")
+
 PLATFORM_MARKERS = [
-    ("Shopify", [r"cdn\.shopify\.com", r"Shopify\.shop", r"myshopify\.com"]),
-    ("WooCommerce", [r"woocommerce", r"wc-block", r"/wp-json/wc/"]),
-    ("BigCommerce", [r"bigcommerce\.com", r"stencil-utils"]),
-    ("Magento / Adobe Commerce", [r"Magento_", r"mage/cookies", r"requirejs-config"]),
-    ("Squarespace", [r"squarespace\.com", r"static1\.squarespace"]),
-    ("Wix", [r"wixstatic\.com", r"_wixCssImports", r"wix-code"]),
-    ("Webflow", [r"webflow\.(com|io)", r"data-wf-page"]),
-    ("PrestaShop", [r"prestashop"]),
-    ("Salesforce Commerce Cloud", [r"demandware", r"dwanalytics"]),
-    ("WordPress", [r"wp-content/", r"wp-includes/"]),
+    ("Shopify", [_ATTR + r"(?:https?:)?//cdn\.shopify\.com/", _ATTR + r"/cdn/shop/",
+                 r"\bShopify\.(?:theme|shop|routes|locale)\s*=", r"""["']shopify-features["']""",
+                 r"\bShopifyAnalytics\.meta\b"]),
+    ("WooCommerce", [_ATTR + r"/wp-content/plugins/woocommerce/",
+                     r"""<body[^>]*\bclass\s*=\s*["'][^"']*\bwoocommerce(?:-page|-js|-no-js)?\b""",
+                     r"\b(?:woocommerce_params|wc_add_to_cart_params|wc_cart_fragments_params)\b\s*=",
+                     _ATTR + r"[?&]wc-ajax="]),
+    ("BigCommerce", [_ATTR + r"(?:https?:)?//cdn\d*\.bigcommerce\.com/", r"\bstencilUtils\b|stencil-utils",
+                     r"\bBCData\s*="]),
+    ("Magento / Adobe Commerce", [_ATTR + r"/static/(?:version\d+/)?frontend/[\w-]+/[\w-]+/",
+                                  _ATTR + r"/static/version\d+/", r"""data-mage-init\s*=""",
+                                  r"""["']Magento_\w+/js/""", r"\bmage/cookies\b"]),
+    ("PrestaShop", [r"\bvar\s+prestashop\s*=", r"""<meta[^>]+name=["']generator["'][^>]+PrestaShop""",
+                    _ATTR + r"/modules/ps_\w+/"]),
+    ("Salesforce Commerce Cloud", [_ATTR + r"/on/demandware\.(?:static|store)/", r"\bdwanalytics\b"]),
+    ("Squarespace", [_ATTR + r"(?:https?:)?//(?:static1|images)\.squarespace(?:-cdn)?\.com/",
+                     r"\bStatic\.SQUARESPACE_CONTEXT\b"]),
+    ("Wix", [_ATTR + r"(?:https?:)?//static\.(?:wixstatic|parastorage)\.com/", r"\b_wixCssImports\b",
+             r"""<meta[^>]+name=["']generator["'][^>]+Wix\.com"""]),
+    ("Webflow", [r"""\bdata-wf-(?:page|site)\s*=""",
+                 _ATTR + r"(?:https?:)?//(?:assets|uploads|cdn\.prod)\.website-files\.com/"]),
+    ("WordPress", [_ATTR + r"/wp-(?:content|includes)/",
+                   r"""<meta[^>]+name=["']generator["'][^>]+WordPress"""]),
+]
+
+# Response headers that identify a platform outright.
+HEADER_MARKERS = [
+    ("Shopify", lambda k, v: k.startswith("x-shopify") or k in ("x-shopid", "x-shardid")
+     or (k == "powered-by" and "shopify" in v)),
+    ("BigCommerce", lambda k, v: k.startswith("x-bc-")),
+    ("Magento / Adobe Commerce", lambda k, v: k.startswith("x-magento")),
+    ("Salesforce Commerce Cloud", lambda k, v: k.startswith("x-dw-") or "demandware" in v),
+    ("Wix", lambda k, v: k.startswith("x-wix-")),
 ]
 
 
-def detect_platform(html: str, headers: dict) -> str:
-    h = " ".join(f"{k}:{v}" for k, v in headers.items())
+def shopify_catalogue(resp: Response | None) -> bool:
+    """A working Shopify /products.json (not a soft-404 page or an unrelated JSON document)."""
+    d = resp.json() if resp is not None else None
+    prods = d.get("products") if isinstance(d, dict) else None
+    return isinstance(prods, list) and (not prods or isinstance(prods[0], dict) and "handle" in prods[0])
+
+
+def woo_store_api(resp: Response | None) -> bool:
+    d = resp.json() if resp is not None else None
+    return isinstance(d, list) and (not d or isinstance(d[0], dict) and "prices" in d[0])
+
+
+def platform_evidence(html: str, headers: dict, probes: dict | None = None) -> tuple[str, list[str]]:
+    """Return (platform, evidence) using technical fingerprints only."""
+    hdrs = {str(k).lower(): str(v).lower() for k, v in (headers or {}).items()}
+    for name, test in HEADER_MARKERS:
+        hit = next((k for k, v in hdrs.items() if test(k, v)), None)
+        if hit:
+            return name, [f"response header {hit}"]
+    probes = probes or {}
+    if shopify_catalogue(probes.get("/products.json?limit=5")):
+        return "Shopify", ["working /products.json catalogue"]
+    if woo_store_api(probes.get("/wp-json/wc/store/products?per_page=5")):
+        return "WooCommerce", ["working /wp-json/wc/store/products"]
+    html = html or ""
     for name, pats in PLATFORM_MARKERS:
-        if any(re.search(p, html, re.I) or re.search(p, h, re.I) for p in pats):
-            return name
-    if any(k.lower().startswith("x-shopify") for k in headers):
-        return "Shopify"
-    return "unknown"
+        for pat in pats:
+            m = re.search(pat, html, re.I)
+            if m:
+                return name, [f"page source: {m.group(0)[-80:]}"]
+    return "unknown", []
+
+
+def detect_platform(html: str, headers: dict, probes: dict | None = None) -> str:
+    return platform_evidence(html, headers, probes)[0]

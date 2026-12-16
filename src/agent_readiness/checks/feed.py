@@ -43,7 +43,7 @@ def run(ctx) -> list[Finding]:
                 guidance="Make sure the sitemap (or a dedicated product sitemap) lists every live product page, "
                          "and removes discontinued ones.")
     if not ctx.is_commerce:
-        f.na_reason = "No commerce signals detected."
+        f.na_reason = ctx.commerce_na_reason
     elif not ctx.sitemap_locations:
         f.score = 0.0
         f.summary = "No sitemap, so no product URLs are listed."
@@ -85,7 +85,7 @@ def run(ctx) -> list[Finding]:
                          "WooCommerce Store API) keep it enabled; otherwise consider a JSON or Merchant Center feed "
                          "with title, price, currency, availability, GTIN and URL for every product.")
     if not ctx.is_commerce:
-        f.na_reason = "No commerce signals detected."
+        f.na_reason = ctx.commerce_na_reason
     else:
         srcs = [s for s, ok in (("/products.json", _products_json(ctx)),
                                 ("/wp-json/wc/store/products", _wc_store(ctx))) if ok]

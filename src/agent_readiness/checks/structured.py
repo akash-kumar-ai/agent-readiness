@@ -124,7 +124,8 @@ def run(ctx) -> list[Finding]:
                        summary=f"{len(with_any)} of {len(pages)} sampled pages have JSON-LD or microdata.",
                        evidence=[f"Types seen: {', '.join(types[:20]) or 'none'}"],
                        guidance="Add schema.org JSON-LD to every page type: Organization/WebSite on the homepage, "
-                                "Product + Offer on product pages, FAQPage where you answer questions."))
+                                "Product + Offer on product pages (shops), SoftwareApplication for software "
+                                "products, Article for editorial pages, FAQPage where you answer questions."))
 
     # Product schema checks
     prod_pages = ctx.product_pages
@@ -164,7 +165,7 @@ def run(ctx) -> list[Finding]:
                                    guidance=guide))
     else:
         out.append(Finding("structured.product", L, "Product pages have Product schema", weight=3,
-                           na_reason="No commerce signals detected."))
+                           na_reason=ctx.commerce_na_reason))
 
     # Organization / LocalBusiness
     orgs = [(p, n) for p in pages for n in p.nodes_of_type(*ORG_TYPES)]

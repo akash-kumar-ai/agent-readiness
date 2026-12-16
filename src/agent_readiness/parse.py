@@ -201,14 +201,45 @@ class Page:
         return s
 
 
+def host_of(url: str) -> str:
+    return (urlparse(url).hostname or "").lower().rstrip(".")
+
+
 def same_site(a: str, b: str) -> bool:
-    ha = urlparse(a).netloc.lower().removeprefix("www.")
-    hb = urlparse(b).netloc.lower().removeprefix("www.")
-    return ha == hb
+    return host_of(a).removeprefix("www.") == host_of(b).removeprefix("www.")
+
+
+# Second-level labels under which registrations happen (co.uk, com.au...). A small built-in list keeps
+# the tool dependency-free; it covers the common country-code patterns.
+_SECOND_LEVEL = {"co", "com", "net", "org", "gov", "edu", "ac", "or", "ne", "go", "gob", "nic", "ltd", "plc",
+                 "sch", "mil", "nom", "int", "info", "biz", "res", "gen", "firm", "ind"}
+
+
+def registrable_domain(url_or_host: str) -> str:
+    """Best-effort registrable domain: en.wikipedia.org -> wikipedia.org, www.shop.co.uk -> shop.co.uk."""
+    host = host_of(url_or_host) if "/" in url_or_host else url_or_host.lower().rstrip(".")
+    if re.fullmatch(r"[\d.]+|\[?[0-9a-f:]+\]?", host):
+        return host
+    labels = host.split(".")
+    if len(labels) <= 2:
+        return host
+    if len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL:
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:])
+
+
+def same_registrable(a: str, b: str) -> bool:
+    return registrable_domain(a) == registrable_domain(b)
+
+
+# Paths that look like products by pattern but are listings/editorial (e.g. /blog/product/page/2).
+NOT_PRODUCT_RE = re.compile(r"/(blogs?|news|docs?|documentation|press|tags?|categor(y|ies)|authors?|"
+                            r"guides?|changelog|newsroom|stories|customers|case-studies)(/|$)|/page/\d+/?$", re.I)
 
 
 def is_product_url(url: str) -> bool:
-    return bool(PRODUCT_URL_RE.search(urlparse(url).path))
+    path = urlparse(url).path
+    return bool(PRODUCT_URL_RE.search(path)) and not NOT_PRODUCT_RE.search(path)
 
 
 def is_service_url(url: str) -> bool:

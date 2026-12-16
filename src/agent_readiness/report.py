@@ -10,6 +10,12 @@ DISCLAIMER = ("This report reads public pages only and never purchases anything.
               "machine-readability; they do not guarantee visibility or ranking in any AI assistant.")
 
 
+def _commerce_label(d: dict) -> str:
+    """yes / no / uncertain; older saved reports only carry is_commerce."""
+    st = d.get("commerce_status") or ("yes" if d.get("is_commerce") else "no")
+    return "uncertain (treated as no)" if st == "uncertain" else st
+
+
 def _score(s) -> str:
     return "—" if s is None else str(s)
 
@@ -28,7 +34,7 @@ def to_text(d: dict, plan_limit: int = 5) -> str:
     if not d["reachable"]:
         lines.append(f"  {d['error']}")
         return "\n".join(lines)
-    lines.append(f"Platform: {d['platform']} · commerce: {'yes' if d['is_commerce'] else 'no'} · "
+    lines.append(f"Platform: {d['platform']} · commerce: {_commerce_label(d)} · "
                  f"{len(d['pages_sampled'])} pages sampled · {d['requests_made']} requests · {d['duration_s']}s")
     lines.append("")
     for l in d["layers"]:
@@ -47,7 +53,7 @@ def to_markdown(d: dict) -> str:
     out = [f"# Agent readiness report: {d['final_url']}", "",
            f"**Overall score: {_score(d['overall'])}/100** ({d['overall_status']})  ",
            f"Scanned {d['scanned_at']} · platform: {d['platform']} · commerce site: "
-           f"{'yes' if d['is_commerce'] else 'no'} · {len(d['pages_sampled'])} pages sampled · "
+           f"{_commerce_label(d)} · {len(d['pages_sampled'])} pages sampled · "
            f"agent-readiness {d['tool_version']}", ""]
     if not d["reachable"]:
         out += [f"> Could not reach the site: {d['error']}", ""]
@@ -123,7 +129,7 @@ def to_html_fragment(d: dict) -> str:
     h = [f"<div class='hero'><div class='score {_cls(d['overall_status'])}'>{_score(d['overall'])}"
          f"<small>/100 · {e(d['overall_status'])}</small></div><div><h1>{e(d['final_url'])}</h1>"
          f"<div class='muted'>Scanned {e(d['scanned_at'])} · platform: {e(d['platform'])} · commerce site: "
-         f"{'yes' if d['is_commerce'] else 'no'} · {len(d['pages_sampled'])} pages sampled · "
+         f"{_commerce_label(d)} · {len(d['pages_sampled'])} pages sampled · "
          f"{d['requests_made']} requests</div></div></div>"]
     if not d["reachable"]:
         h.append(f"<p class='weak'>Could not reach the site: {e(d['error'])}</p>")

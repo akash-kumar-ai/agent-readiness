@@ -26,7 +26,7 @@ def run(ctx) -> list[Finding]:
 
     def coverage(fid, title, regex, weight, sev, guidance, commerce_only=False):
         if commerce_only and not ctx.is_commerce:
-            out.append(Finding(fid, L, title, weight=weight, severity=sev, na_reason="No commerce signals detected."))
+            out.append(Finding(fid, L, title, weight=weight, severity=sev, na_reason=ctx.commerce_na_reason))
             return
         lacking = [p for p in targets if not regex.search(p.text)]
         out.append(Finding(fid, L, title, weight=weight, severity=sev, score=1 - len(lacking) / n,

@@ -64,7 +64,7 @@ Top fixes (of 10):
 
 1. Fetch the homepage (if it cannot be reached, nothing is scored: every layer is marked **"could not reach"**).
 2. Probe ~20 well-known paths (`robots.txt`, `llms.txt`, `/.well-known/*`, catalogue APIs, `/cart`, feeds…).
-3. Read sitemaps (preferring product sitemaps in the homepage's locale) and Shopify's `/products.json`, then sample up to `--pages` product/service pages (falling back to internal links).
+3. Read sitemaps (preferring product sitemaps in the homepage's locale) and Shopify's `/products.json`, then sample up to `--pages` product/service pages. When sitemaps give too few, it follows homepage links (same site, plus the top few subdomains of the same domain, e.g. `wikipedia.org` → `en.wikipedia.org`), skipping assets, login and legal pages, following redirects and de-duplicating, and goes one level deeper if needed. The report shows the real number of pages sampled.
 4. Fetch the homepage again with a browser user agent and with AI-agent user agents (ChatGPT-User, ClaudeBot) to detect bot blocking.
 5. Run the six layers of checks, score, and build the action plan.
 
@@ -79,7 +79,7 @@ Top fixes (of 10):
 | **5. AI-native content** | 15 | Product pages answer buying questions in visible text (price, delivery, returns, sizes/materials/specs); FAQ content and FAQPage schema; one H1 + H2 sections; word count; image alt text; clear contact info. |
 | **6. Observed checkout** | 10 | Public info only, **no purchase**: `/cart` reachable, add-to-cart in raw HTML, checkout path, guest-checkout wording, payment methods stated, agentic-checkout signals (Agentic Commerce Protocol, Universal Commerce Protocol / AP2, Shopify checkout, Stripe, Apple Pay / Google Pay markers). |
 
-**Scoring.** Each check has a weight and a score from 0 to 1 (partial credit = share of sampled pages that pass). A layer's score is the weighted average of its checks; the overall score is the weighted average of the layers. Checks that do not apply (e.g. product checks on a non-shop site) are excluded rather than scored, and layers that could not be reached are never guessed. Shop detection is automatic (platform, Product schema, product URLs, cart links) and can be overridden with `--commerce`.
+**Scoring.** Each check has a weight and a score from 0 to 1 (partial credit = share of sampled pages that pass). A layer's score is the weighted average of its checks; the overall score is the weighted average of the layers. Checks that do not apply (e.g. product checks on a non-shop site) are excluded rather than scored, and layers that could not be reached are never guessed. Shop detection is automatic and needs hard evidence: a shop platform identified by technical fingerprints (asset paths, platform scripts, headers, working catalogue APIs - never words in the page copy), Product/Offer schema, an add-to-cart control, or a public catalogue feed. Product URLs and cart links alone only make it "uncertain", which is treated as not a shop. It can be overridden with `--commerce`.
 
 **Action plan.** Every failed or partial check becomes an action, ranked by `severity × weight × shortfall`. Each action has the finding with counts, the evidence (pages and what was seen), plain-language guidance, and a prompt like this:
 

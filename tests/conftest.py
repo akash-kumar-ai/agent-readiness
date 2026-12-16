@@ -15,9 +15,12 @@ class FakeFetcher(Fetcher):
         self.routes = routes
 
     def _do_get(self, url, user_agent):
-        if url in self.routes:
-            status, ctype, body = self.routes[url]
-            return Response(url=url, final_url=url, status=status, headers={"Content-Type": ctype},
+        final, hops = url, 0
+        while final in self.routes and self.routes[final][0] == "->" and hops < 5:  # ("->", target) = redirect
+            final, hops = self.routes[final][1], hops + 1
+        if final in self.routes:
+            status, ctype, body = self.routes[final]
+            return Response(url=url, final_url=final, status=status, headers={"Content-Type": ctype},
                             text=body, elapsed=0.05)
         return Response(url=url, final_url=url, status=404, headers={"Content-Type": "text/html"},
                         text="<html><body>Not found</body></html>", elapsed=0.05)

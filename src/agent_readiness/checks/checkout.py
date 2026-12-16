@@ -31,7 +31,7 @@ def run(ctx) -> list[Finding]:
     L = "checkout"
     if not ctx.is_commerce:
         return [Finding("checkout.na", L, "Observed checkout", weight=1,
-                        na_reason="No commerce signals detected, so checkout was not assessed.")]
+                        na_reason=ctx.commerce_na_reason + " Checkout was not assessed.")]
     out: list[Finding] = []
     pages = ctx.all_pages
     prod = ctx.product_pages

@@ -121,6 +121,8 @@ class ScanResult:
     duration_s: float
     error: str = ""
     action_plan: list[dict] = field(default_factory=list)
+    commerce_status: str = ""                 # yes | uncertain | no (empty for unreachable scans)
+    commerce_signals: list[str] = field(default_factory=list)
 
     def layer(self, key: str) -> LayerResult | None:
         return next((l for l in self.layers if l.key == key), None)
@@ -134,6 +136,8 @@ class ScanResult:
             "tool_version": self.tool_version, "reachable": self.reachable,
             "overall": self.overall, "overall_status": self.overall_status,
             "platform": self.platform, "is_commerce": self.is_commerce,
+            "commerce_status": self.commerce_status or ("yes" if self.is_commerce else "no"),
+            "commerce_signals": self.commerce_signals,
             "pages_sampled": self.pages_sampled, "requests_made": self.requests_made,
             "duration_s": self.duration_s, "error": self.error,
             "layers": [l.to_dict() for l in self.layers],

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-readiness"
-version = "0.1.0"
+version = "0.1.1"
 description = "Score how easily AI assistants and shopping agents can find, read and buy from a website. Free and open source."
 readme = "README.md"
 license = { text = "MIT" }
